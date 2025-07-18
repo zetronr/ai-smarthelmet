@@ -86,7 +86,7 @@ double Gps::convertToDecimalDegrees(String nmeaValue, char hemisphere) {
                 char latHemisphere = fields[4].charAt(0);
                 String longitudeNMEA = fields[5];
                 char lonHemisphere = fields[6].charAt(0);
-               
+                 String dateNMEA = fields[9];
 
                 if (status == "A") {
                     _timeUTC = timeNMEA;

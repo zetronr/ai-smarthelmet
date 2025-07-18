@@ -52,8 +52,7 @@ TaskHandle_t wakeuptaskhandle;
 TaskHandle_t alertcrashtaskhandle;
 TaskHandle_t gforceTaskHandle = NULL;
 QueueHandle_t queue1;
-
-volataile bool isOveride = false;
+volatile bool isOveride = false;
 volatile unsigned long lastInterruptTime = 0;
 const unsigned long debounceDelay = 300;
 bool isCrashDetected = false; 
@@ -80,6 +79,8 @@ void callback(char* topic, byte* payload, unsigned int length);
 void alert(int iteration, int delay, int pin);
 String formatTimeUTC(String timeNMEA);
 String formatDateUTC(String dateNMEA);
+void IRAM_ATTR handleOverrideInterrupt();
+
 
 void Heartbeat(void *pvParameters) {
   while (1) {
@@ -262,7 +263,6 @@ void alertSend(void *pvParameters) {
 
         Serial.print("Crash alert attempt number: ");
         Serial.println(sosCount);
-
         String payload;
         double latd = -6.314980326664835; 
         double lngd = 106.90671862858012;
@@ -280,8 +280,8 @@ if (gps.init() == 0) {
             ", \"message\": \"Crash! Alert Attempt no." + String(sosCount) + "\"" +
             ", \"lat\": " + String(lat, 6) +
             ", \"lng\": " + String(lng, 6) +
-            ", \"time\": \"" + formattedTime + "\"" + 7
-            ", \"date\": \"" + formattedDate + "\"" + 1
+            ", \"time\": \"" + formattedTime + "\"" + 
+            ", \"date\": \"" + formattedDate + "\"" + 
             "}";
 } else {
   Serial.println("GPS not updated, using default coordinates.");
@@ -294,8 +294,8 @@ if (gps.init() == 0) {
             ", \"message\": \"Crash! Alert Attempt no." + String(sosCount) + "\"" +
             ", \"lat\": " + String(latd, 6) +
             ", \"lng\": " + String(lngd, 6) +
-            ", \"time\": \"" + defaultTime + "\"" + 7
-            ", \"date\": \"" + defaultDate + "\"" + 1
+            ", \"time\": \"" + defaultTime + "\"" + 
+            ", \"date\": \"" + defaultDate + "\"" + 
             "}";
 }
         Serial.println("Sending payload: " + payload);
@@ -434,7 +434,7 @@ void setup() {
   delay(2000);
   xTaskCreatePinnedToCore(Heartbeat,"heartbeat",2048, NULL, 1, NULL,1);
   xTaskCreatePinnedToCore(microsleepMonitor,"monitor",2048, NULL, 1, NULL,1);
-  xTaskCreatePinnedToCore(getGforce, "mpu",16000, NULL, 1, NULL,1, &gforceTaskHandle);
+  xTaskCreatePinnedToCore(getGforce, "mpu",16000, NULL,1 ,&gforceTaskHandle,1);
   xTaskCreatePinnedToCore(alertSend,"crash", 4096, NULL, 1, &alertcrashtaskhandle, 1); 
   xTaskCreatePinnedToCore(Wakeup, "wakeup",2048, NULL, 2, &wakeuptaskhandle,    0);
   xTaskCreatePinnedToCore(TaskMQTT, "taskmqtt", 2048, NULL, 2, &wakeuptaskhandle,    0);
@@ -490,7 +490,7 @@ void mqttReconnect(char* topic,int timeout) {
       Serial.println("Connected!");
       client.subscribe(topic);
     } else {
-      Serial.print("Gagal, rc=");
+      Serial.print("Failed, rc=");
       Serial.print(client.state());
       Serial.println("trying again in "+timeout);
       delay(timeout);
